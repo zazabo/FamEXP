@@ -67,6 +67,7 @@ export const SEED_CATEGORIES: SeedTop[] = [
       { key: 'doctors', el: 'Γιατροί', en: 'Doctors', icon: 'stethoscope' },
       { key: 'tests', el: 'Εξετάσεις', en: 'Medical Tests', icon: 'microscope' },
       { key: 'pharmacy', el: 'Φάρμακα', en: 'Pharmacy / Medicines', icon: 'pill' },
+      { key: 'insurance', el: 'Ασφάλεια / ΕΦΚΑ', en: 'Insurance / EFKA', icon: 'shield-plus' },
     ],
   },
   {
@@ -76,6 +77,7 @@ export const SEED_CATEGORIES: SeedTop[] = [
       { key: 'trips', el: 'Ταξίδια', en: 'Trips / Vacations', icon: 'plane' },
       { key: 'excursions', el: 'Εκδρομές', en: 'Excursions / Day Trips', icon: 'map' },
       { key: 'gifts', el: 'Δώρα & Έκτακτα', en: 'Gifts & Unexpected', icon: 'gift' },
+      { key: 'misc', el: 'Λοιπά', en: 'Other', icon: 'circle-ellipsis' },
     ],
   },
   {

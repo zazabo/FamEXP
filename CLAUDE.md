@@ -48,6 +48,7 @@
 - **Dark & Light Mode:** Every screen, modal, chart and icon consumes theme tokens (CSS variables from `src/theme/tokens.ts` / `useTheme()`). Never hardcode colours in components.
 - **Touch Targets & Ergonomics:** Minimum 48px targets; the `+` button and numeric keypad reachable with one thumb; respect iPhone safe areas.
 - **Hints:** Every field, toggle and value carries a `title` hint from i18n (shown on hover on desktop; harmless on touch).
+- **Dates in the expense form** always display as ΗΗ/ΜΜ/ΕΕΕΕ (`formatDMY`), independent of the phone's locale, over the native date picker.
 - **Simplicity Check:** Expense form fields are strictly `Amount`, `Category/Subcategory`, `For Whom`, `Paid By`, `Date`, `Optional Short Note`.
 
 ---
@@ -55,7 +56,7 @@
 ## 6. Domain-Specific Rules
 - **Parents-Only Access:** Lock on launch and when returning from background (`visibilitychange`). Unlock with a 4-digit PIN (stored only as a salted PBKDF2 hash) or a device passkey (WebAuthn → Face ID / fingerprint).
 - **Dynamic Child Categories:** Age-banded subcategories under *Παιδιά & Εκπαίδευση* (*0–3*, *4–12*, *13–18*) are offered only while a child is in that band (computed from birth year); historical expenses are never deleted or re-categorised.
-- **Category Integrity:** Always preserve the core Greek household hierarchy, including *Ταξίδια (Trips)* and *Εκδρομές (Excursions)* under *Ψυχαγωγία & Λοιπά*.
+- **Category Integrity:** Always preserve the core Greek household hierarchy, including *Ταξίδια (Trips)*, *Εκδρομές (Excursions)* and *Λοιπά (Other)* under *Ψυχαγωγία & Λοιπά*, and *Ασφάλεια / ΕΦΚΑ* under *Υγεία*. New built-in categories are added to `seed.ts` with a new fixed key (never reuse or rename a key).
 - **Variable Budget (user-chosen):** a default monthly budget (`settings.monthlyBudgetCents`, applies to every month) plus optional per-month overrides in `budgets` (id `YYYY-MM`; `amountCents: null` = no budget that month). Editable from the Dashboard budget card: this month only / all months / no budget / reset to default. Both are shared and synced.
 - **Budget Notifications:** Check cumulative monthly spend against that month's effective budget after every local insert/edit/delete, budget change **and after every sync merge**. Notify once at **80%** and once at **100%** per `YYYY-MM` per device (in-app banner + system notification when permitted). Changing that month's budget re-arms the thresholds; deleting/undoing expenses does not. Web notifications only fire while the app is open — do not promise background alerts.
 - **Analytics:** weeks run Monday–Sunday; month trend buckets are calendar weeks inside the month; year view shows each month's budget. Breakdown by category (with subcategories), by family member (household, parents, each child) and a "Paid by" line per parent. Chart colours come from the validated `chartPalette` and follow the entity (category/member), never its rank; every chart has a ranked list with values next to it.

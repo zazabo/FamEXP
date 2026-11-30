@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Trash2, X } from 'lucide-react';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { Pills } from '../components/Pills';
+import { DateField } from '../components/DateField';
 import { db } from '../db/schema';
 import { deleteExpense, recentCategoryIds, restoreExpense, saveExpense } from '../db/expenses';
 import { getEffectiveBudget } from '../db/budget';
@@ -162,7 +163,7 @@ export function AddExpense() {
                 <span className="field-label">
                   {t('expense.date')}{date === toISODate() ? ` · ${t('common.today')}` : ''}
                 </span>
-                <input className="input" type="date" value={date} required onChange={(e) => setDate(e.target.value)} />
+                <DateField value={date} onChange={setDate} ariaLabel={t('expense.date')} />
               </label>
               <label className="field" title={t('expense.noteHint')}>
                 <span className="field-label">{t('expense.note')}</span>

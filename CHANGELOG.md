@@ -2,6 +2,16 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); one minor version per build phase.
 
+## [0.7.0] — 2026-11-30 — New subcategories & ΗΗ/ΜΜ/ΕΕΕΕ dates
+
+### Added
+- New subcategory **Υγεία → Ασφάλεια / ΕΦΚΑ** (Health → Insurance / EFKA).
+- New subcategory **Ψυχαγωγία & Λοιπά → Λοιπά** (Entertainment & Misc → Other).
+- Both are built-in rows with fixed ids: existing phones add them on their next start and sync never duplicates them; they appear in Analytics, PDF and Excel automatically.
+
+### Changed
+- The date in the expense form (new and edit) always shows as **ΗΗ/ΜΜ/ΕΕΕΕ** (e.g. 30/11/2026), whatever the phone's language; tapping it still opens the phone's own date picker.
+
 ## [0.6.0] — 2026-11-25 — Phase 6: Excel export & polish
 
 ### Added

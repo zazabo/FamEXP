@@ -68,3 +68,9 @@ export function formatAmountInput(cents: number | null): string {
   const rest = cents % 100;
   return rest === 0 ? String(euros) : `${euros},${String(rest).padStart(2, '0')}`;
 }
+
+/** `30/11/2026` — the day/month/year form used in the expense form, whatever the phone's language. */
+export function formatDMY(date: ISODate): string {
+  const [y, m, d] = date.split('-');
+  return y && m && d ? `${d}/${m}/${y}` : '';
+}

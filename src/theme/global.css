@@ -1059,3 +1059,31 @@ button {
   flex-wrap: wrap;
   gap: 0 4px;
 }
+
+/* ---------- Date field (ΗΗ/ΜΜ/ΕΕΕΕ display over the native picker) ---------- */
+.date-field {
+  position: relative;
+}
+
+.date-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-field input[type='date'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.date-field:focus-within .date-display {
+  border-color: var(--c-primary);
+}
