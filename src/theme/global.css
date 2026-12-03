@@ -1087,3 +1087,145 @@ button {
 .date-field:focus-within .date-display {
   border-color: var(--c-primary);
 }
+
+/* ---- v0.8 chart forms ---- */
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-sm);
+  flex-wrap: wrap;
+  margin: var(--sp-xl) 0 var(--sp-sm);
+}
+
+.section-head .section-title {
+  margin: 0;
+  padding-bottom: 6px;
+}
+
+.segmented-small {
+  padding: 2px;
+}
+
+.segmented-small button {
+  padding: 4px 10px;
+  min-height: 32px;
+  font-size: var(--fs-xs, 12px);
+}
+
+.chart-line {
+  stroke: var(--c-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-dot {
+  fill: var(--c-primary);
+  stroke: var(--c-surface);
+  stroke-width: 2;
+}
+
+.ranked-large .ranked-track {
+  height: 14px;
+  border-radius: 4px;
+}
+
+.ranked-large .ranked-track span {
+  border-radius: 4px;
+}
+
+.chart-legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: var(--sp-sm);
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+}
+
+.chart-legend-list > span,
+.compare-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.compare-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sp-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-legend {
+  display: flex;
+  gap: 14px;
+  margin: var(--sp-sm) 0 var(--sp-xs);
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.compare {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.compare > li {
+  padding: var(--sp-sm) 0;
+}
+
+.compare > li + li {
+  border-top: 1px solid var(--c-border);
+}
+
+.compare-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-sm);
+  margin-bottom: 6px;
+}
+
+.compare-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+  white-space: nowrap;
+}
+
+.compare-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 18px;
+  height: 14px;
+}
+
+.compare-bar + .compare-bar {
+  margin-top: 2px;
+}
+
+.compare-bar span {
+  display: block;
+  height: 10px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.compare-prev span {
+  background: var(--c-border);
+}
+
+.compare-bar em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--c-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

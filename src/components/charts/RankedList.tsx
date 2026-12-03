@@ -16,6 +16,8 @@ interface Props {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   shareLabel: (pct: number) => string;
+  /** Bigger bars — the list *is* the chart ("Ράβδοι" form). */
+  large?: boolean;
 }
 
 const pct = (share: number): number => Math.round(share * 1000) / 10;
@@ -24,11 +26,11 @@ const pct = (share: number): number => Math.round(share * 1000) / 10;
  * Ranked horizontal bars on one baseline (largest first), each with its name, amount and %:
  * the exact, comparable view beside the donut. Rows with subcategories expand on tap.
  */
-export function RankedList({ rows, selectedId, onSelect, shareLabel }: Props) {
+export function RankedList({ rows, selectedId, onSelect, shareLabel, large = false }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   const max = Math.max(1, ...rows.map((r) => r.cents));
   return (
-    <ul className="ranked">
+    <ul className={`ranked${large ? ' ranked-large' : ''}`}>
       {rows.map((r) => {
         const expandable = (r.subs?.length ?? 0) > 0;
         const isOpen = open === r.id;

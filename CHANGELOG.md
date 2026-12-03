@@ -2,6 +2,21 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); one minor version per build phase.
 
+## [0.8.0] — 2026-12-03 — Ρούχα & Σπίτι & chart forms
+
+### Added
+- New category **Ρούχα & Σπίτι** (Clothing & Home) with subcategories **Ένδυση**, **Υπόδηση**, **Είδη σπιτιού**. Built-in rows with fixed ids: existing phones add them on their next start and sync never duplicates them; they appear in Analytics, PDF and Excel automatically.
+- **Chart forms** in Statistics, chosen per card and remembered on each phone:
+  - *Εξέλιξη*: **Ράβδοι** (as before) or **Σωρευτικά** — running total per day (per month in the year view) against the budget as a dashed line (month: that month's budget; year: the months' budgets added up).
+  - *Ανά κατηγορία*: **Κύκλος** (as before), **Ράβδοι** (large ranked bars) or **Ανά περίοδο** (stacked columns per week / day / month in category colours, with legend and tap details).
+  - *Ανά μέλος*: **Κύκλος** or **Ράβδοι**.
+- New card **Σύγκριση με προηγούμενη περίοδο**: totals and, per category, this period vs the previous one with the difference in € and % (arrows + text, never colour alone); notes when the current period is not over yet.
+- The PDF report gains a comparison table (Κατηγορία · Τρέχουσα · Προηγούμενη · Διαφορά · %) with a totals row.
+
+### Changed
+- Category colours are now fixed per built-in category (no longer by display order), so adding a category never repaints the others.
+- With a mouse, clicking a bar/point always selects it (hover had already selected it); on touch a second tap still clears it.
+
 ## [0.7.0] — 2026-11-30 — New subcategories & ΗΗ/ΜΜ/ΕΕΕΕ dates
 
 ### Added

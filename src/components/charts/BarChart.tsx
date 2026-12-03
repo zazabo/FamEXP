@@ -60,7 +60,7 @@ export function BarChart({ buckets, selected, onSelect, ariaLabel, showBudget }:
             )}
             <rect x={PAD.left + slot * i} y={PAD.top} width={slot} height={plotH + PAD.bottom} fill="transparent"
               onPointerEnter={(e) => e.pointerType === 'mouse' && onSelect(i)}
-              onClick={() => onSelect(selected === i ? null : i)}>
+              onClick={(e) => onSelect(selected === i && (e.nativeEvent as PointerEvent).pointerType !== 'mouse' ? null : i)}>
               <title>{b.fullLabel}</title>
             </rect>
           </g>

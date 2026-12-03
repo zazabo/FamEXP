@@ -1,8 +1,8 @@
-# Οικογενειακό Εξοδολόγιο (Family Expense Tracker) — v0.7.0
+# Οικογενειακό Εξοδολόγιο (Family Expense Tracker) — v0.8.0
 
 Minimalist, bilingual (Greek / English) expense tracker for two parents. It runs as an installable web app (PWA) on both iPhone and Android, for free, with encrypted sync through Dropbox.
 
-> **Status:** v0.7.0 — all six planned phases complete, plus later improvements (see `CHANGELOG.md`).
+> **Status:** v0.8.0 — all six planned phases complete, plus later improvements (see `CHANGELOG.md`).
 >
 > **Οδηγός εγκατάστασης στα ελληνικά: [SETUP-el.md](SETUP-el.md)** (Dropbox, GitHub Pages, κινητά). Changes: `CHANGELOG.md`.
 

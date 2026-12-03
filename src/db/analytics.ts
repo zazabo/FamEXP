@@ -2,6 +2,7 @@ import { db } from './schema';
 import { alive } from './repo';
 import { getEffectiveBudget } from './budget';
 import { toYearMonth } from './dates';
+import { CATEGORY_COLOR_SLOT } from './seed';
 import { toISODate } from '../i18n/format';
 import { HOUSEHOLD_ID, type Category, type Expense, type FamilyMember, type ISODate, type Locale } from '../types';
 
@@ -28,6 +29,28 @@ export interface Bucket {
   cents: number;
   /** Year view only: that month's budget, if any. */
   budgetCents: number | null;
+  /** Amount per top-level category id inside this bucket (stacked view). */
+  byCategory: Record<string, number>;
+}
+
+/** One point per day (week / month) or per month (year), for the cumulative view. */
+export interface SeriesPoint {
+  key: string;
+  label: string;
+  fullLabel: string;
+  cents: number;
+  /** Year: that month's budget (the cumulative view adds them up). */
+  budgetCents: number | null;
+  /** Point lies after today (not yet happened). */
+  future: boolean;
+}
+
+export interface ComparisonRow {
+  id: string;
+  name: string;
+  colorIndex: number;
+  currentCents: number;
+  previousCents: number;
 }
 
 export interface Share {
@@ -62,6 +85,10 @@ export interface PeriodSummary {
   budgetCents: number | null;
   /** Who paid how much — every parent, in parent order (also those who paid nothing). */
   byPayer: { id: string; name: string; cents: number }[];
+  series: SeriesPoint[];
+  /** The period before (previous week / month / year), for the comparison view. */
+  previous: { range: PeriodRange; totalCents: number };
+  comparison: ComparisonRow[];
 }
 
 // ---------------------------------------------------------------- dates
@@ -107,7 +134,7 @@ export function rangeTitle(range: PeriodRange, locale: Locale): string {
   return `${dm.format(s)} – ${dm.format(e)} ${e.getFullYear()}`;
 }
 
-function emptyBuckets(range: PeriodRange, locale: Locale): Omit<Bucket, 'cents' | 'budgetCents'>[] {
+function emptyBuckets(range: PeriodRange, locale: Locale): Omit<Bucket, 'cents' | 'budgetCents' | 'byCategory'>[] {
   const loc = intlLocale(locale);
   const s = parse(range.start);
   const e = parse(range.end);
@@ -121,7 +148,7 @@ function emptyBuckets(range: PeriodRange, locale: Locale): Omit<Bucket, 'cents' 
   }
   if (range.period === 'month') {
     // Calendar weeks inside the month: a new bucket starts on the 1st and on every Monday.
-    const out: Omit<Bucket, 'cents' | 'budgetCents'>[] = [];
+    const out: Omit<Bucket, 'cents' | 'budgetCents' | 'byCategory'>[] = [];
     const mon = new Intl.DateTimeFormat(loc, { month: 'short' }).format(s);
     let first = s;
     for (let d = s; d <= e; d = addDays(d, 1)) {
@@ -154,6 +181,17 @@ function bucketIndex(range: PeriodRange, keys: string[], date: ISODate): number 
 // ---------------------------------------------------------------- aggregation
 
 export const CATEGORY_SLOTS = 8;
+
+/** Colour slot per top-level category: fixed for built-in ones, next free slots for custom ones. */
+export function categoryColorSlots(tops: Category[]): Map<string, number> {
+  const map = new Map<string, number>();
+  let next = Object.keys(CATEGORY_COLOR_SLOT).length;
+  for (const c of tops) {
+    const fixed = c.seedKey !== null ? CATEGORY_COLOR_SLOT[c.seedKey] : undefined;
+    map.set(c.id, fixed ?? next++ % CATEGORY_SLOTS);
+  }
+  return map;
+}
 /** Member donut: household + parents + first children; the rest fold into "others". */
 export const MEMBER_SLOTS = 7;
 export const OTHERS_ID = '__others__';
@@ -166,6 +204,8 @@ interface Context {
   othersLabel: string;
   /** Effective budget per `YYYY-MM` for the months of the range. */
   monthBudgets: Map<string, number | null>;
+  /** Expenses of the previous period (comparison view). */
+  previousExpenses?: Expense[];
   today?: ISODate;
 }
 
@@ -175,22 +215,31 @@ export function summarize(range: PeriodRange, expenses: Expense[], ctx: Context)
   const share = (c: number) => (totalCents > 0 ? c / totalCents : 0);
   const name = (c: Category) => (ctx.locale === 'en' ? c.nameEn : c.nameEl);
 
-  // Trend buckets
+  const byId = new Map(ctx.categories.map((c) => [c.id, c]));
+  const topIdOf = (e: Expense): string => {
+    const sub = byId.get(e.categoryId);
+    return sub?.parentId ?? sub?.id ?? 'unknown';
+  };
+
+  // Trend buckets (with per-category split for the stacked view)
   const base = emptyBuckets(range, ctx.locale);
   const keys = base.map((b) => b.key);
   const sums = new Array<number>(base.length).fill(0);
+  const split = base.map(() => ({}) as Record<string, number>);
   for (const e of rows) {
     const i = bucketIndex(range, keys, e.date);
-    if (i >= 0) sums[i]! += e.amountCents;
+    if (i < 0) continue;
+    sums[i]! += e.amountCents;
+    const top = topIdOf(e);
+    split[i]![top] = (split[i]![top] ?? 0) + e.amountCents;
   }
   const buckets: Bucket[] = base.map((b, i) => ({
-    ...b, cents: sums[i]!, budgetCents: range.period === 'year' ? (ctx.monthBudgets.get(b.key) ?? null) : null,
+    ...b, cents: sums[i]!, budgetCents: range.period === 'year' ? (ctx.monthBudgets.get(b.key) ?? null) : null, byCategory: split[i]!,
   }));
 
-  // Categories (top level, fixed colour slot by display order) with subcategories
-  const byId = new Map(ctx.categories.map((c) => [c.id, c]));
+  // Categories (top level, fixed colour slot per category) with subcategories
   const tops = ctx.categories.filter((c) => c.parentId === null).sort((a, b) => a.sortOrder - b.sortOrder);
-  const slot = new Map(tops.map((c, i) => [c.id, Math.min(i, CATEGORY_SLOTS - 1)]));
+  const slot = categoryColorSlots(tops);
   const topSum = new Map<string, number>();
   const subSum = new Map<string, number>();
   for (const e of rows) {
@@ -260,16 +309,48 @@ export function summarize(range: PeriodRange, expenses: Expense[], ctx: Context)
     .sort((a, b) => (a.parentSlot ?? 0) - (b.parentSlot ?? 0))
     .map((m) => ({ id: m.id, name: m.name, cents: paid.get(m.id) ?? 0 }));
 
+  // Cumulative series: per day for week / month, per month for year
+  let series: SeriesPoint[];
+  if (range.period === 'year') {
+    series = buckets.map((b) => ({ key: b.key, label: b.label, fullLabel: b.fullLabel, cents: b.cents, budgetCents: b.budgetCents, future: `${b.key}-01` > today }));
+  } else {
+    const perDay = new Map<string, number>();
+    for (const e of rows) perDay.set(e.date, (perDay.get(e.date) ?? 0) + e.amountCents);
+    const full = new Intl.DateTimeFormat(intlLocale(ctx.locale), { weekday: 'long', day: 'numeric', month: 'long' });
+    series = [];
+    for (let d = parse(range.start); toISODate(d) <= range.end; d = addDays(d, 1)) {
+      const iso = toISODate(d);
+      series.push({ key: iso, label: String(d.getDate()), fullLabel: full.format(d), cents: perDay.get(iso) ?? 0, budgetCents: null, future: iso > today });
+    }
+  }
+
+  // Comparison with the previous period, per top-level category
+  const prevRange = shiftRange(range, -1);
+  const prevRows = (ctx.previousExpenses ?? []).filter((e) => e.deletedAt === null && e.date >= prevRange.start && e.date <= prevRange.end);
+  const prevSum = new Map<string, number>();
+  for (const e of prevRows) prevSum.set(topIdOf(e), (prevSum.get(topIdOf(e)) ?? 0) + e.amountCents);
+  const ids = new Set([...topSum.keys(), ...prevSum.keys()]);
+  const comparison: ComparisonRow[] = [...ids]
+    .map((id) => ({
+      id, name: byId.get(id) ? name(byId.get(id)!) : '—', colorIndex: slot.get(id) ?? CATEGORY_SLOTS - 1,
+      currentCents: topSum.get(id) ?? 0, previousCents: prevSum.get(id) ?? 0,
+    }))
+    .sort((a, b) => b.currentCents - a.currentCents || b.previousCents - a.previousCents);
+
   return {
     range, totalCents, count: rows.length, dailyAvgCents: days > 0 ? Math.round(totalCents / days) : 0,
-    buckets, byCategory, byMember, budgetCents, byPayer,
+    buckets, byCategory, byMember, budgetCents, byPayer, series,
+    previous: { range: prevRange, totalCents: prevRows.reduce((s2, e) => s2 + e.amountCents, 0) },
+    comparison,
   };
 }
 
 /** Load everything a period needs from IndexedDB and summarise it. */
 export async function loadSummary(range: PeriodRange, labels: { household: string; others: string }, locale: Locale): Promise<PeriodSummary> {
-  const [expenses, categories, members] = await Promise.all([
+  const prev = shiftRange(range, -1);
+  const [expenses, previousExpenses, categories, members] = await Promise.all([
     db.expenses.where('date').between(range.start, range.end, true, true).toArray(),
+    db.expenses.where('date').between(prev.start, prev.end, true, true).toArray(),
     db.categories.toArray(),
     db.familyMembers.toArray(),
   ]);
@@ -284,6 +365,6 @@ export async function loadSummary(range: PeriodRange, labels: { household: strin
   }
   return summarize(range, alive(expenses), {
     categories, members: members.filter((m) => m.deletedAt === null || expenses.some((e) => e.forWhomId === m.id)),
-    locale, householdLabel: labels.household, othersLabel: labels.others, monthBudgets,
+    locale, householdLabel: labels.household, othersLabel: labels.others, monthBudgets, previousExpenses: alive(previousExpenses),
   });
 }

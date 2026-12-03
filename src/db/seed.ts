@@ -18,6 +18,8 @@ interface SeedTop {
   el: string;
   en: string;
   icon: string;
+  /** Explicit display position for categories added later (keeps existing rows' order stable). */
+  order?: number;
   subs: SeedSub[];
 }
 
@@ -86,7 +88,25 @@ export const SEED_CATEGORIES: SeedTop[] = [
       { key: 'emergency', el: 'Αποθεματικό έκτακτης ανάγκης', en: 'Emergency Fund', icon: 'shield' },
     ],
   },
+  // Added in v0.8.0 — shown right after "Διατροφή & Σπίτι" (order 150), appended here so the
+  // positions of the original categories never change.
+  {
+    key: 'clothing', el: 'Ρούχα & Σπίτι', en: 'Clothing & Home', icon: 'shirt', order: 150,
+    subs: [
+      { key: 'apparel', el: 'Ένδυση', en: 'Clothing', icon: 'shirt' },
+      { key: 'footwear', el: 'Υπόδηση', en: 'Footwear', icon: 'footprints' },
+      { key: 'homegoods', el: 'Είδη σπιτιού', en: 'Household items', icon: 'sofa' },
+    ],
+  },
 ];
+
+/**
+ * Fixed chart colour slot per built-in category (follows the category, never its rank or
+ * display order). User-created categories take the slots after these, wrapping round.
+ */
+export const CATEGORY_COLOR_SLOT: Record<string, number> = {
+  housing: 0, food: 1, transport: 2, children: 3, health: 4, leisure: 5, savings: 6, clothing: 7,
+};
 
 export const SEED_DEVICE_ID = 'seed';
 
@@ -97,16 +117,17 @@ export function buildSeedCategories(): Category[] {
   const rows: Category[] = [];
   SEED_CATEGORIES.forEach((top, ti) => {
     const topId = seedId(top.key);
+    const base = top.order ?? ti * 100;
     rows.push({
       id: topId, parentId: null, seedKey: top.key, nameEl: top.el, nameEn: top.en, icon: top.icon,
-      ageBand: null, enabled: true, sortOrder: ti * 100,
+      ageBand: null, enabled: true, sortOrder: base,
       updatedAt: 0, deletedAt: null, deviceId: SEED_DEVICE_ID,
     });
     top.subs.forEach((sub, si) => {
       const key = `${top.key}.${sub.key}`;
       rows.push({
         id: seedId(key), parentId: topId, seedKey: key, nameEl: sub.el, nameEn: sub.en, icon: sub.icon,
-        ageBand: sub.ageBand ?? null, enabled: true, sortOrder: ti * 100 + si + 1,
+        ageBand: sub.ageBand ?? null, enabled: true, sortOrder: base + si + 1,
         updatedAt: 0, deletedAt: null, deviceId: SEED_DEVICE_ID,
       });
     });

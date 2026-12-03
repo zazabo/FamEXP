@@ -6,6 +6,10 @@ import { ChevronLeft, ChevronRight, FileDown, Share2 } from 'lucide-react';
 import { BarChart } from '../components/charts/BarChart';
 import { DonutChart } from '../components/charts/DonutChart';
 import { RankedList, type RankedRow } from '../components/charts/RankedList';
+import { ChartModeSwitch, useChartMode } from '../components/charts/ChartModeSwitch';
+import { CumulativeChart, cumulative } from '../components/charts/CumulativeChart';
+import { StackedBarChart, type StackSeries } from '../components/charts/StackedBarChart';
+import { ComparisonChart } from '../components/charts/ComparisonChart';
 import { isCurrentRange, loadSummary, periodRange, rangeTitle, shiftRange, type Period, type PeriodRange } from '../db/analytics';
 import { budgetLevel } from '../db/budget';
 import { currentLocale } from '../i18n';
@@ -18,7 +22,11 @@ import { useToast } from '../state/toast';
 const PERIODS: Period[] = ['week', 'month', 'year'];
 const OTHERS_COLOR = 'var(--c-text-muted)';
 
-/** Tab 2 — week / month / year analytics with trend, category and member breakdowns, PDF export. */
+/**
+ * Tab 2 — week / month / year analytics: trend (bars or cumulative), category breakdown
+ * (donut, bars or stacked per period), member breakdown (donut or bars), comparison with the
+ * previous period, PDF export. Each card's chart form is remembered on this phone.
+ */
 export function Analytics() {
   const { t } = useTranslation();
   const locale = currentLocale();
@@ -40,6 +48,11 @@ export function Analytics() {
   const [cat, setCat] = useState<string | null>(null);
   const [member, setMember] = useState<string | null>(null);
   const [pdf, setPdf] = useState<{ state: 'idle' | 'busy' | 'ready'; file?: File }>({ state: 'idle' });
+  const [pt, setPt] = useState<number | null>(null);
+  const [stackSel, setStackSel] = useState<number | null>(null);
+  const [trendMode, setTrendMode] = useChartMode('trend', ['bars', 'cumulative'] as const, 'bars');
+  const [catMode, setCatMode] = useChartMode('category', ['donut', 'bars', 'stacked'] as const, 'donut');
+  const [memberMode, setMemberMode] = useChartMode('member', ['donut', 'bars'] as const, 'donut');
 
   const title = rangeTitle(range, locale);
   const shareLabel = (pct: number) => t('analytics.shareOf', { pct: pct.toLocaleString('el-GR') });
@@ -83,6 +96,13 @@ export function Analytics() {
     color: m.id === '__others__' ? OTHERS_COLOR : chartColor(m.colorIndex),
   }));
   const selectedBucket = bar !== null ? summary?.buckets[bar] : undefined;
+  const cum = cumulative(summary?.series ?? []);
+  const cumBudget = (i: number): number | null =>
+    period === 'year' ? (cum.budget[i] || null) : period === 'month' ? (summary?.budgetCents ?? null) : null;
+  const stackSeries: StackSeries[] = [...(summary?.byCategory ?? [])]
+    .sort((a, b) => a.colorIndex - b.colorIndex)
+    .map((c) => ({ id: c.id, name: c.name, color: chartColor(c.colorIndex) }));
+  const stackBucket = stackSel !== null ? summary?.buckets[stackSel] : undefined;
   const level = summary ? budgetLevel(summary.totalCents, summary.budgetCents) : 'ok';
   const trendUnit = period === 'week' ? t('analytics.trendDay') : period === 'month' ? t('analytics.trendWeek') : t('analytics.trendMonth');
 
@@ -162,34 +182,105 @@ export function Analytics() {
             <p className="muted">{t('analytics.noData')}</p>
           ) : (
             <>
-              <h2 className="section-title">{t('analytics.trend')} · {trendUnit}</h2>
+              <div className="section-head">
+                <h2 className="section-title">{t('analytics.trend')} · {trendMode === 'bars' ? trendUnit : t('analytics.modeCumulative')}</h2>
+                <ChartModeSwitch modes={[{ value: 'bars', label: t('analytics.modeBars') }, { value: 'cumulative', label: t('analytics.modeCumulative') }]}
+                  value={trendMode} onChange={(m) => { setTrendMode(m); setBar(null); setPt(null); }} ariaLabel={t('analytics.modeLabel')} />
+              </div>
               <section className="card">
-                <p className="chart-tooltip" aria-live="polite">
-                  {selectedBucket
-                    ? <><strong>{selectedBucket.fullLabel}</strong> · {formatMoney(selectedBucket.cents)}{selectedBucket.budgetCents ? ` / ${formatMoney(selectedBucket.budgetCents)}` : ''}</>
-                    : <span className="muted">{t('analytics.trendHint')}</span>}
-                </p>
-                <BarChart buckets={summary.buckets} selected={bar} onSelect={setBar} showBudget={period === 'year'}
-                  ariaLabel={`${t('analytics.trend')} ${title}`} />
-                {period === 'year' && summary.buckets.some((b) => b.budgetCents) && (
-                  <small className="muted chart-legend"><span className="legend-dash" aria-hidden="true" /> {t('analytics.budgetLine')}</small>
+                {trendMode === 'bars' ? (
+                  <>
+                    <p className="chart-tooltip" aria-live="polite">
+                      {selectedBucket
+                        ? <><strong>{selectedBucket.fullLabel}</strong> · {formatMoney(selectedBucket.cents)}{selectedBucket.budgetCents ? ` / ${formatMoney(selectedBucket.budgetCents)}` : ''}</>
+                        : <span className="muted">{t('analytics.trendHint')}</span>}
+                    </p>
+                    <BarChart buckets={summary.buckets} selected={bar} onSelect={setBar} showBudget={period === 'year'}
+                      ariaLabel={`${t('analytics.trend')} ${title}`} />
+                    {period === 'year' && summary.buckets.some((b) => b.budgetCents) && (
+                      <small className="muted chart-legend"><span className="legend-dash" aria-hidden="true" /> {t('analytics.budgetLine')}</small>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="chart-tooltip" aria-live="polite">
+                      {pt !== null && summary.series[pt]
+                        ? <><strong>{summary.series[pt]!.fullLabel}</strong> · {t('analytics.cumulativeUntil', { amount: formatMoney(cum.spent[pt]!) })}
+                          {cumBudget(pt) !== null ? ` / ${formatMoney(cumBudget(pt)!)}` : ''}</>
+                        : <span className="muted">{t('analytics.cumulativeHint')}</span>}
+                    </p>
+                    <CumulativeChart points={summary.series} selected={pt} onSelect={setPt}
+                      budgetMode={period === 'year' ? 'cumulative' : period === 'month' && summary.budgetCents ? 'flat' : 'none'}
+                      flatBudgetCents={summary.budgetCents} ariaLabel={`${t('analytics.modeCumulative')} ${title}`} />
+                    {(period === 'month' && summary.budgetCents) || (period === 'year' && summary.budgetCents) ? (
+                      <small className="muted chart-legend"><span className="legend-dash" aria-hidden="true" /> {t('analytics.budgetPace')}</small>
+                    ) : null}
+                  </>
                 )}
               </section>
 
-              <h2 className="section-title">{t('analytics.byCategory')}</h2>
-              <section className="card" title={t('analytics.byCategoryHint')}>
-                <DonutChart segments={catRows.map((r) => ({ id: r.id, label: `${r.name} · ${formatMoney(r.cents)}`, value: r.cents, color: r.color }))}
-                  centerTop={formatMoney(summary.totalCents)} centerBottom={t('analytics.count', { count: summary.count })}
-                  selectedId={cat} onSelect={setCat} ariaLabel={t('analytics.byCategory')} />
-                <RankedList rows={catRows} selectedId={cat} onSelect={setCat} shareLabel={shareLabel} />
+              <div className="section-head">
+                <h2 className="section-title">{t('analytics.byCategory')}</h2>
+                <ChartModeSwitch modes={[{ value: 'donut', label: t('analytics.modeDonut') }, { value: 'bars', label: t('analytics.modeBars') }, { value: 'stacked', label: t('analytics.modeStacked') }]}
+                  value={catMode} onChange={(m) => { setCatMode(m); setStackSel(null); }} ariaLabel={t('analytics.modeLabel')} />
+              </div>
+              <section className="card" title={catMode === 'stacked' ? t('analytics.stackedHint') : t('analytics.byCategoryHint')}>
+                {catMode === 'donut' && (
+                  <DonutChart segments={catRows.map((r) => ({ id: r.id, label: `${r.name} · ${formatMoney(r.cents)}`, value: r.cents, color: r.color }))}
+                    centerTop={formatMoney(summary.totalCents)} centerBottom={t('analytics.count', { count: summary.count })}
+                    selectedId={cat} onSelect={setCat} ariaLabel={t('analytics.byCategory')} />
+                )}
+                {catMode === 'stacked' ? (
+                  <>
+                    <p className="chart-tooltip" aria-live="polite">
+                      {stackBucket
+                        ? <><strong>{stackBucket.fullLabel}</strong> · {formatMoney(stackBucket.cents)}<br />
+                          <span className="muted">{stackSeries.filter((s) => stackBucket.byCategory[s.id]).map((s) => `${s.name} ${formatMoney(stackBucket.byCategory[s.id]!)}`).join(' · ')}</span></>
+                        : <span className="muted">{t('analytics.stackedHint')}</span>}
+                    </p>
+                    <StackedBarChart buckets={summary.buckets} series={stackSeries} selected={stackSel} onSelect={setStackSel}
+                      ariaLabel={`${t('analytics.byCategory')} · ${t('analytics.modeStacked')}`} />
+                    <div className="chart-legend-list">
+                      {stackSeries.map((s) => <span key={s.id}><span className="swatch" style={{ background: s.color }} aria-hidden="true" /> {s.name}</span>)}
+                    </div>
+                  </>
+                ) : (
+                  <RankedList rows={catRows} selectedId={cat} onSelect={setCat} shareLabel={shareLabel} large={catMode === 'bars'} />
+                )}
               </section>
 
-              <h2 className="section-title">{t('analytics.byMember')}</h2>
+              <div className="section-head">
+                <h2 className="section-title">{t('analytics.byMember')}</h2>
+                <ChartModeSwitch modes={[{ value: 'donut', label: t('analytics.modeDonut') }, { value: 'bars', label: t('analytics.modeBars') }]}
+                  value={memberMode} onChange={setMemberMode} ariaLabel={t('analytics.modeLabel')} />
+              </div>
               <section className="card" title={t('analytics.byMemberHint')}>
-                <DonutChart segments={memberRows.map((r) => ({ id: r.id, label: `${r.name} · ${formatMoney(r.cents)}`, value: r.cents, color: r.color }))}
-                  centerTop={formatMoney(summary.totalCents)} centerBottom={t('analytics.count', { count: summary.count })}
-                  selectedId={member} onSelect={setMember} ariaLabel={t('analytics.byMember')} />
-                <RankedList rows={memberRows} selectedId={member} onSelect={setMember} shareLabel={shareLabel} />
+                {memberMode === 'donut' && (
+                  <DonutChart segments={memberRows.map((r) => ({ id: r.id, label: `${r.name} · ${formatMoney(r.cents)}`, value: r.cents, color: r.color }))}
+                    centerTop={formatMoney(summary.totalCents)} centerBottom={t('analytics.count', { count: summary.count })}
+                    selectedId={member} onSelect={setMember} ariaLabel={t('analytics.byMember')} />
+                )}
+                <RankedList rows={memberRows} selectedId={member} onSelect={setMember} shareLabel={shareLabel} large={memberMode === 'bars'} />
+              </section>
+            </>
+          )}
+
+          {(summary.count > 0 || summary.previous.totalCents > 0) && (
+            <>
+              <h2 className="section-title">{t('analytics.compare')}</h2>
+              <section className="card" title={t('analytics.compareHint')}>
+                <div className="compare-total">
+                  <span>{t('analytics.compareTotals', {
+                    current: formatMoney(summary.totalCents), previous: formatMoney(summary.previous.totalCents),
+                    period: rangeTitle(summary.previous.range, locale),
+                  })}</span>
+                  {summary.previous.totalCents > 0 && (
+                    <strong>{summary.totalCents >= summary.previous.totalCents ? '+' : '−'}{Math.abs(Math.round(((summary.totalCents - summary.previous.totalCents) / summary.previous.totalCents) * 100))}%</strong>
+                  )}
+                </div>
+                {isCurrentRange(range) && <small className="muted">{t('analytics.compareIncomplete')}</small>}
+                <ComparisonChart rows={summary.comparison} currentLabel={title} previousLabel={rangeTitle(summary.previous.range, locale)}
+                  newLabel={t('analytics.compareNew')} />
               </section>
             </>
           )}

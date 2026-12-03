@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { TFunction } from 'i18next';
 import type { PeriodSummary } from '../db/analytics';
-import { OTHERS_ID } from '../db/analytics';
+import { OTHERS_ID, isCurrentRange, rangeTitle } from '../db/analytics';
 import { budgetLevel } from '../db/budget';
 import { formatDateTime, formatMoney } from '../i18n/format';
 import { chartPalette, colors } from '../theme/tokens';
@@ -332,6 +332,58 @@ export async function buildReportPdf(summary: PeriodSummary, { t, locale, title 
   donutTable(summary.byMember.map((m) => ({
     name: m.name, cents: m.cents, share: m.share, color: m.id === OTHERS_ID ? OTHERS : PALETTE[m.colorIndex % PALETTE.length]!,
   })), t('pdf.member'));
+
+  // ---- comparison with the previous period
+  if (summary.comparison.length > 0) {
+    const prevTitle = rangeTitle(summary.previous.range, locale);
+    sectionTitle(`${t('pdf.compare')} · ${prevTitle}`);
+    const cols = [CW - 96, CW - 64, CW - 32, CW]; // right edges: current, previous, difference, %
+    const head = () => {
+      font(7.5, 'bold', C.textMuted);
+      doc.text(t('pdf.category'), M, y);
+      [t('pdf.current'), t('pdf.previous'), t('pdf.difference'), '%'].forEach((h, i) => doc.text(h, M + cols[i]!, y, { align: 'right' }));
+      y += 2;
+      stroke(C.border);
+      doc.line(M, y, M + CW, y);
+      y += 4.5;
+    };
+    ensure(16);
+    head();
+    const rowsOut = [...summary.comparison, {
+      id: '__total', name: t('analytics.total'), colorIndex: -1,
+      currentCents: summary.totalCents, previousCents: summary.previous.totalCents,
+    }];
+    for (const r of rowsOut) {
+      ensure(6);
+      const total = r.id === '__total';
+      if (total) {
+        stroke(C.border);
+        doc.line(M, y - 3.6, M + CW, y - 3.6);
+      } else {
+        fill(PALETTE[r.colorIndex % PALETTE.length]!);
+        doc.roundedRect(M, y - 2.6, 3, 3, 0.6, 0.6, 'F');
+      }
+      const diff = r.currentCents - r.previousCents;
+      const pctTxt = r.previousCents > 0 && diff !== 0
+        ? `${diff > 0 ? '+' : '−'}${Math.abs(Math.round((diff / r.previousCents) * 100))}%`
+        : r.previousCents === 0 && r.currentCents > 0 ? t('analytics.compareNew') : '—';
+      font(8.5, total ? 'bold' : 'normal');
+      doc.text(fit(r.name, cols[0]! - 30), M + (total ? 0 : 5), y);
+      doc.text(formatMoney(r.currentCents), M + cols[0]!, y, { align: 'right' });
+      font(8.5, total ? 'bold' : 'normal', C.textMuted);
+      doc.text(formatMoney(r.previousCents), M + cols[1]!, y, { align: 'right' });
+      font(8.5, total ? 'bold' : 'normal');
+      doc.text(diff === 0 ? '—' : `${diff > 0 ? '+' : '−'}${formatMoney(Math.abs(diff))}`, M + cols[2]!, y, { align: 'right' });
+      doc.text(pctTxt, M + cols[3]!, y, { align: 'right' });
+      y += 5.4;
+    }
+    if (isCurrentRange(summary.range)) {
+      ensure(5);
+      font(7, 'normal', C.textMuted);
+      doc.text(t('analytics.compareIncomplete'), M, y);
+      y += 4;
+    }
+  }
 
   // ---- footer on every page
   const pages = doc.getNumberOfPages();

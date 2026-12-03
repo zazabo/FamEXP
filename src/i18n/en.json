@@ -183,7 +183,21 @@
     "tableView": "Table",
     "shareOf": "{{pct}}% of total",
     "paidBy": "Paid by",
-    "paidByHint": "How much each parent paid in the period."
+    "paidByHint": "How much each parent paid in the period.",
+    "modeLabel": "Chart form",
+    "modeBars": "Bars",
+    "modeCumulative": "Cumulative",
+    "modeDonut": "Donut",
+    "modeStacked": "By period",
+    "cumulativeHint": "Total spent up to each day. Tap the chart for details.",
+    "cumulativeUntil": "total so far {{amount}}",
+    "budgetPace": "Dashed: budget",
+    "stackedHint": "Category mix in each interval. Tap a column.",
+    "compare": "Compared with the previous period",
+    "compareHint": "Each category: this period (colour) and the previous one (grey), with the difference.",
+    "compareTotals": "{{current}} vs {{previous}} ({{period}})",
+    "compareIncomplete": "The current period is not over yet.",
+    "compareNew": "new"
   },
   "settings": {
     "appearance": "Appearance & Language",
@@ -348,7 +362,11 @@
     "amount": "Amount",
     "share": "%",
     "used": "{{pct}}% used",
-    "fileName": "Expenses"
+    "fileName": "Expenses",
+    "compare": "Compared with the previous period",
+    "previous": "Previous",
+    "current": "Current",
+    "difference": "Difference"
   },
   "excel": {
     "scope": "Period",
